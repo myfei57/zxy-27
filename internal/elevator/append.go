@@ -6,8 +6,16 @@ import (
 	"github.com/google/uuid"
 )
 
-// AppendAlarm stores the alarm first and checks the quota afterwards.
+// AppendAlarm checks the quota before storing the alarm so that an
+// exhausted quota rejects the write instead of leaking it to disk.
 func (s *Service) AppendAlarm(ctx context.Context, id, code, message string) error {
+	ok, err := s.quota.Check(ctx, id)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrQuotaExhausted
+	}
 	alarm := Alarm{
 		ID:         uuid.NewString(),
 		ElevatorID: id,
@@ -17,13 +25,6 @@ func (s *Service) AppendAlarm(ctx context.Context, id, code, message string) err
 	}
 	if err := s.store.AppendAlarm(ctx, alarm); err != nil {
 		return err
-	}
-	ok, err := s.quota.Check(ctx, id)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return ErrQuotaExhausted
 	}
 	return s.quota.Allocate(ctx, id)
 }
