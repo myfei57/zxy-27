@@ -40,7 +40,10 @@ func (s *Service) StartReport(ctx context.Context, elevatorID, title, period str
 	return report, nil
 }
 
-// Build completes the report metadata before the report file is written.
+// Build writes the report file first and only marks the report as done once
+// the content has durably landed. If composing or writing the file fails the
+// status stays pending so the list never advertises a report that downloads
+// empty.
 func (s *Service) Build(ctx context.Context, reportID string) error {
 	report, err := s.store.ReportMeta(ctx, reportID)
 	if err != nil {
@@ -49,13 +52,13 @@ func (s *Service) Build(ctx context.Context, reportID string) error {
 	if report.Status == ReportDone {
 		return nil
 	}
-	report.Status = ReportDone
-	if err := s.store.SaveReportMeta(ctx, report); err != nil {
-		return err
-	}
 	content, err := s.composeReport(ctx, report)
 	if err != nil {
 		return err
 	}
-	return s.writeReportFile(ctx, report.ID, content)
+	if err := s.writeReportFile(ctx, report.ID, content); err != nil {
+		return err
+	}
+	report.Status = ReportDone
+	return s.store.SaveReportMeta(ctx, report)
 }
