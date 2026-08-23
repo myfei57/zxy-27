@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>审计日志</title>
+<style>
+body { font-family: "Microsoft YaHei", sans-serif; margin: 2rem; color: #222; }
+nav a { margin-right: 1rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+th, td { border: 1px solid #ccc; padding: .5rem; text-align: left; }
+</style>
+</head>
+<body>
+<h1>审计日志</h1>
+<nav><a href="/elevators">电梯</a><a href="/rides">乘梯</a><a href="/rescue">救援</a><a href="/audit">审计</a></nav>
+<table id="audits"><thead><tr><th>类型</th><th>电梯</th><th>详情</th><th>时间</th></tr></thead><tbody></tbody></table>
+<script>
+fetch('/api/audits').then(r => r.json()).then(rows => {
+  const body = document.querySelector('#audits tbody');
+  for (const row of rows) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${row.kind}</td><td>${row.elevator_id || '-'}</td><td>${row.detail}</td><td>${row.at}</td>`;
+    body.appendChild(tr);
+  }
+});
+</script>
+</body>
+</html>
