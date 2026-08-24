@@ -7,7 +7,8 @@ import (
 	"github.com/google/uuid"
 )
 
-// Append persists one ride record and advances the delivery cursor.
+// Append persists one ride record and, only once it is durable, advances
+// the delivery cursor so a failed write never skips a seq.
 func (s *Service) Append(ctx context.Context, rec Record) error {
 	if rec.ID == "" {
 		rec.ID = uuid.NewString()
@@ -20,10 +21,10 @@ func (s *Service) Append(ctx context.Context, rec Record) error {
 		return err
 	}
 	rec.Seq = cur + 1
-	if err := s.advanceCursor(ctx, cur); err != nil {
+	if err := s.store.AppendRide(ctx, rec); err != nil {
 		return err
 	}
-	if err := s.store.AppendRide(ctx, rec); err != nil {
+	if err := s.advanceCursor(ctx, cur); err != nil {
 		return err
 	}
 	return s.audit.RecordRideSuccess(ctx, rec)
