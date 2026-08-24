@@ -6,8 +6,6 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-var elevatorListSnapshot []elevatorView
-
 // Routes builds the chi router with the embedded pages and JSON API.
 func (s *Server) Routes() http.Handler {
 	r := chi.NewRouter()
@@ -70,22 +68,23 @@ func (s *Server) Routes() http.Handler {
 	return r
 }
 
-// handleListElevators serves the elevator list captured at the first request.
+// handleListElevators serves the elevator list. Every request reads the live
+// state from the store so the console never replays a stale snapshot — a state
+// change (e.g. fault back to normal) is visible on the next page open.
 func (s *Server) handleListElevators(w http.ResponseWriter, r *http.Request) {
-	if elevatorListSnapshot == nil {
-		elevators, err := s.deps.Elevators.List(r.Context())
+	elevators, err := s.deps.Elevators.List(r.Context())
+	if err != nil {
+		renderError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	views := make([]elevatorView, 0, len(elevators))
+	for _, el := range elevators {
+		current, err := s.deps.Elevators.Current(r.Context(), el.ID)
 		if err != nil {
 			renderError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		for _, el := range elevators {
-			current, err := s.deps.Elevators.Current(r.Context(), el.ID)
-			if err != nil {
-				renderError(w, http.StatusInternalServerError, err.Error())
-				return
-			}
-			elevatorListSnapshot = append(elevatorListSnapshot, toElevatorView(current))
-		}
+		views = append(views, toElevatorView(current))
 	}
-	renderJSON(w, http.StatusOK, elevatorListSnapshot)
+	renderJSON(w, http.StatusOK, views)
 }
